@@ -4,6 +4,7 @@ const MAX_FIELD_CHARS = 200;
 const MAX_TEXT_BYTES = 6000;
 const MAX_RESULT = 2000;
 const PENDING_TIMEOUT_MS = 120000;
+const TRUNCATED = "模型输出被截断，已显示部分译文；请缩短文本后重试";
 const TARGET_LABELS = {
     zh: "简体中文",
     en: "英文",
@@ -93,12 +94,6 @@ function cleanTextBytes(value, maxBytes) {
     return truncateUtf8(cleanText(value, 100000), maxBytes);
 }
 
-function redact(value) {
-    return String(value == null ? "" : value)
-        .replace(/Bearer\s+[^\s"']+/gi, "Bearer [已隐藏]")
-        .replace(/\b(?:sk|pk)-[A-Za-z0-9_-]{8,}\b/g, "[已隐藏]");
-}
-
 function targetLabel(code) {
     return TARGET_LABELS[code] || TARGET_LABELS.zh;
 }
@@ -145,7 +140,8 @@ function loadStorage(value) {
     return {
         v: 1,
         lastResult: lastResult,
-        lastError: singleLine(raw.lastError, 200),
+        // 旧版错误可能附有接口回显，不再展示或保存正文。
+        lastError: /^(翻译请求失败|模型接口返回错误)：/.test(raw.lastError) ? "翻译请求失败，请重试" : singleLine(raw.lastError, 200),
         pending: pending,
         inputChars: Math.floor(inputChars),
         targetLang: TARGET_LABELS[raw.targetLang] ? raw.targetLang : "",
@@ -154,7 +150,7 @@ function loadStorage(value) {
 }
 
 function pendingExpired(pending, now) {
-    return !!(pending && Number.isFinite(Number(pending.at)) && now - Number(pending.at) > PENDING_TIMEOUT_MS);
+    return !!(pending && Number.isFinite(Number(pending.at)) && now - Number(pending.at) >= PENDING_TIMEOUT_MS);
 }
 
 function expirePending(storage, now) {
@@ -197,8 +193,8 @@ function buildCanvas(state) {
     const error = state.error;
     const currentModel = singleLine(settings.model, 80);
     const staleModel = !!(result && currentModel && result.model && result.model !== currentModel);
-    const translated = result ? result.translatedText : "";
-    const selectedTarget = storage.targetLang || (TARGET_LABELS[settings.target_lang] ? settings.target_lang : "zh");
+    const translated = result && state.authorized && !pending && (!error || error === TRUNCATED) ? result.translatedText : "";
+    const selectedTarget = pending ? pending.targetLang : storage.targetLang || (TARGET_LABELS[settings.target_lang] ? settings.target_lang : "zh");
     const targetChanged = !!(result && !pending && result.targetLang !== selectedTarget);
     const nodes = [];
 
@@ -222,10 +218,10 @@ function buildCanvas(state) {
     }
     nodes.push(buttonNode);
     nodes.push({ text: pending ? "翻译中…" : "翻译", at: [193.5, 189], size: 14, weight: 700, align: "center", fill: "#FFFFFF" });
-    const resultLabel = "译文 · " + targetLabel(selectedTarget) + " ▾";
-    nodes.push({ rect: [14, 206, 138, 28], r: 8, fill: "$card", hover: { fill: "$track" }, hit: { action: "toggle_lang_menu" } });
+    const resultLabel = "译文 · " + targetLabel(selectedTarget) + (pending ? "" : " ▾");
+    if (!pending) nodes.push({ rect: [14, 206, 138, 28], r: 8, fill: "$card", hover: { fill: "$track" }, hit: { action: "toggle_lang_menu" } });
     nodes.push({ text: resultLabel, at: [18, 226], size: 11, weight: 600, fill: "$accent", max_width: 130 });
-    if (!pending && (translated || error || storage.inputChars > 0)) {
+    if (!pending && (result || error || storage.inputChars > 0)) {
         nodes.push({
             rect: [156, 210, 102, 24],
             r: 12,
@@ -246,7 +242,7 @@ function buildCanvas(state) {
         nodes.push({ text: "复制译文", at: [318.5, 226], size: 9, weight: 600, align: "center", fill: "$text", max_width: 93 });
     }
 
-    if (storage.langMenuOpen) {
+    if (storage.langMenuOpen && !pending) {
         nodes.push({ rect: [14, 238, 359, 94], r: 10, fill: "$card", stroke: "$track", width: 1, shadow: "sm" });
         const languages = Object.keys(TARGET_LABELS);
         for (let i = 0; i < languages.length; i++) {
@@ -279,14 +275,14 @@ function buildCanvas(state) {
         nodes.push({ text: "请先在管理授权中配置接口地址和 API Key", at: [18, 252], size: 12, weight: 600, fill: "#B5473A", max_width: 351 });
         nodes.push({ text: "授权地址必须是完整 /chat/completions 地址，不是 Base URL", at: [18, 272], size: 10, fill: "#B5473A", max_width: 351 });
         nodes.push({ text: "StepFun 示例：https://api.stepfun.com/step_plan/v1/chat/completions", at: [18, 292], size: 9, fill: "$muted", max_width: 351 });
-    } else if (targetChanged) {
+    } else if (targetChanged && !error) {
         nodes.push({ text: "目标语言已变更，请重新翻译", at: [18, 252], size: 12, weight: 600, fill: "#B5473A" });
     } else if (error) {
         const errorLines = wrapLines(error, 34, 3);
         for (let i = 0; i < errorLines.length; i++) {
             nodes.push({ text: errorLines[i], at: [18, 252 + i * 18], size: 11, fill: "#B5473A", max_width: 351 });
         }
-        if (translated) {
+        if (translated && !targetChanged) {
             const cacheLines = wrapLines(translated, 27, Math.max(1, 4 - errorLines.length));
             for (let i = 0; i < cacheLines.length; i++) {
                 nodes.push({ text: cacheLines[i], at: [18, 252 + (errorLines.length + i) * 18], size: 12, fill: "$muted", max_width: 351 });
@@ -333,11 +329,11 @@ function render(input, storage) {
 
     let summary;
     if (error) summary = singleLine(error, 100);
+    else if (!authorized) summary = "请先在管理授权中配置接口地址和 API Key";
     else if (pending) summary = "正在翻译，请等待模型返回";
     else if (targetChanged) summary = "目标语言已变更，请重新翻译";
     else if (result && staleModel) summary = "模型已变更，请重新翻译；当前显示缓存结果";
     else if (result) summary = singleLine(result.translatedText, 90);
-    else if (!authorized) summary = "请先在管理授权中配置接口地址和 API Key";
     else summary = "就绪，填写文本后点击翻译";
 
     let note;
@@ -369,7 +365,7 @@ function render(input, storage) {
     let statusState = "idle";
     if (error) statusState = "error";
     else if (pending) statusState = "running";
-    else if (staleModel || targetChanged) statusState = "idle";
+    else if (!authorized || staleModel || targetChanged) statusState = "idle";
     else if (result) statusState = "succeeded";
 
     const status = {
@@ -481,7 +477,7 @@ function mapWriteError(value) {
     if (/超时|连接|DNS|域名|timeout|connection/i.test(message)) return "网络连接失败或超时，请检查接口地址与网络";
     if (/频繁|限流|rate/i.test(message)) return "提交过于频繁，请稍后再试";
     if (/JSON|格式/i.test(message)) return "接口回执不是有效 JSON，请检查兼容服务";
-    return "翻译请求失败：" + clip(redact(message), 110);
+    return "翻译请求失败，请检查接口设置后重试";
 }
 
 function mapHttpError(status, detail) {
@@ -508,8 +504,8 @@ function mapProviderError(body, status) {
     if (/5\d\d|server|internal/i.test(combined)) return "HTTP 5xx：模型服务暂时不可用，请稍后重试";
     if (/model.*not.*found|model_not_found|does not exist/i.test(combined)) return "模型名称不存在，请检查模型设置";
     if (/context|too many tokens|maximum context/i.test(combined)) return "文本超出模型上下文，请缩短后重试";
-    if (httpStatus) return mapHttpError(httpStatus, combined);
-    return "模型接口返回错误：" + clip(redact(message || combined || "未知错误"), 110);
+    if (httpStatus >= 400) return mapHttpError(httpStatus, combined);
+    return "模型接口返回错误，请检查模型设置后重试";
 }
 
 function extractContent(body) {
@@ -565,7 +561,7 @@ function finishTranslation(input, storage) {
         try { body = JSON.parse(body); }
         catch (error) {
             storage.pending = null;
-            storage.lastError = "接口回执不是有效 JSON，请检查兼容服务";
+            storage.lastError = status >= 400 ? mapHttpError(status, "") : "接口回执不是有效 JSON，请检查兼容服务";
             return render(input, storage);
         }
     }
@@ -605,7 +601,7 @@ function finishTranslation(input, storage) {
     };
     storage.pending = null;
     storage.langMenuOpen = false;
-    storage.lastError = truncated ? "模型输出被截断，已显示部分译文；请缩短文本后重试" : "";
+    storage.lastError = truncated ? TRUNCATED : "";
     return render(input, storage);
 }
 
@@ -624,6 +620,7 @@ function action(input) {
         }
         return render(input, storage);
     }
+    if (storage.pending && current.id !== "translate") return render(input, storage);
     if (current.id === "toggle_lang_menu") {
         storage.langMenuOpen = !storage.langMenuOpen;
         return render(input, storage);
