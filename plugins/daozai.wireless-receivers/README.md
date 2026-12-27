@@ -372,3 +372,7 @@
 ## 1.5.37 补充的接收器
 
 - `35BB:A22D` 漫步者 HECATE G4 Max 底座版 2.4G 耳机接收器，[用户反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-8111341849)，[独立 USB 枚举](https://github.com/fuyue521/Wireless-Device-Battery-Monitor-CN/issues/21)。仅补识别；电量/充电状态待岛仔实机确认，不包含 A22C 或 G5 Max 的其他接收端。
+
+## 1.5.38 新增接收器
+
+- `373B:12DA` ATK 2.4G 磁吸充电鼠标接收器（[A9 大师无线磁吸版用户反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-8114871749)；[共享磁吸充电接收器 ID 目录](https://manuals.plus/devices/usb/373b/device/12da)）。仅新增识别，不限定某一鼠标型号；电量和充电状态需原机验证。
