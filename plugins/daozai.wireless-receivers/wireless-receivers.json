@@ -1,7 +1,7 @@
 {
   "id": "daozai.wireless-receivers",
   "api_version": 2,
-  "version": "1.5.36",
+  "version": "1.5.37",
   "receivers": [
     {
       "vid": "1956",
@@ -1703,6 +1703,11 @@
       "vid": "362D",
       "pid": "D101",
       "name": "Wireless Link 2.4G 键盘接收器 (362D:D101)"
+    },
+    {
+      "vid": "35BB",
+      "pid": "A22D",
+      "name": "漫步者 HECATE G4 Max 底座版 2.4G 耳机接收器"
     }
   ]
 }
