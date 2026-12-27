@@ -368,3 +368,7 @@
 兼容包上线后，在岛仔中更新并启用，拔插一次接收器，再看「无线设备」页。重点复测狼途 M8 Max 的 `A8A5:2255`，以及 ATK A9 Ultra Max 2.0 所配接收器是否为 `373B:11FE`。
 
 如果仍未识别，欢迎在[岛仔 #267](https://github.com/Renly1994/xiaotang-daozai/issues/267) 留下完整型号、连接方式、岛仔/兼容包版本和接收器的 `VID_xxxx&PID_xxxx`，不需要设备实例路径、序列号或 MAC。若已识别但没电量，请单独注明。
+
+## 1.5.37 补充的接收器
+
+- `35BB:A22D` 漫步者 HECATE G4 Max 底座版 2.4G 耳机接收器，[用户反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-8111341849)，[独立 USB 枚举](https://github.com/fuyue521/Wireless-Device-Battery-Monitor-CN/issues/21)。仅补识别；电量/充电状态待岛仔实机确认，不包含 A22C 或 G5 Max 的其他接收端。
