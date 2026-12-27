@@ -16,7 +16,7 @@
 //   start  当前这一泡的开始时间（Unix 秒），null 表示没在计时
 //   count  当前日期已经完成的泡数
 //   steeps 最近完成的泡用时（秒），只留最近 8 泡
-//   legacy 从 1.0.0 原位升级且尚未改过「自动使用今天」时为 true，继续沿用旧日期
+//   legacy 从 1.0.0 原位升级且尚未切换日期模式时为 true，继续沿用旧日期
 //
 // 页面上的大数字和岛上常驻位都由岛仔按开始时间实时递增，脚本只负责状态切换。
 
@@ -72,7 +72,7 @@ function rawStorage(input) {
     return input.storage && typeof input.storage === "object" ? input.storage : null;
 }
 
-// 新开关未写入时：没有旧记录按新装默认「今天」；1.0.0 留下的日期记录先按旧版恢复。
+// 日期模式为空或为 auto 时，新装默认使用今天；1.0.0 留下的日期记录先按旧版恢复。
 function keepLegacyDate(input, raw) {
     if (switchValue((input.settings || {}).use_today) !== null) return false;
     if (!raw || !validDate(raw.date)) return false;
@@ -88,7 +88,7 @@ function readConfig(input) {
     var raw = rawStorage(input);
     var legacy = keepLegacyDate(input, raw);
     var explicit = switchValue(settings.use_today);
-    // 新装默认自动使用当天；关闭后或原位升级尚未改开关时，读取指定日期。
+    // 新装默认自动使用当天；选择指定日期或原位升级尚未切换模式时，读取指定日期。
     var useToday = explicit === null ? !legacy : explicit;
     var date = today;
     if (!useToday) {

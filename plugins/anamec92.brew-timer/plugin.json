@@ -30,9 +30,14 @@
     },
     {
       "key": "use_today",
-      "label": "自动使用今天",
-      "type": "switch",
-      "default": "true"
+      "label": "冲泡日期",
+      "type": "choice",
+      "default": "auto",
+      "choices": [
+        { "value": "auto", "label": "自动（升级时保留旧记录）" },
+        { "value": "true", "label": "每天用今天" },
+        { "value": "false", "label": "指定日期" }
+      ]
     },
     {
       "key": "date",

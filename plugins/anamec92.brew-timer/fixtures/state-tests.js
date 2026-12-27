@@ -1,5 +1,5 @@
 // Node 状态测试：在插件目录运行 node fixtures/state-tests.js
-// 覆盖新装默认今天、原位升级跨日保留、显式开关和开始/下一泡/结束/重置。
+// 覆盖新装默认今天、原位升级跨日保留、手动切换日期模式和开始/下一泡/结束/重置。
 
 var fs = require("fs");
 var path = require("path");
@@ -75,6 +75,21 @@ function canvasHint(result) {
 
 // ---- 原位升级：维护者复现场景 ----
 var upgrade = loadFixture("upgrade-cross-day.json");
+upgrade.today = "2026-12-04";
+var defaults = {};
+JSON.parse(fs.readFileSync(path.join(root, "plugin.json"), "utf8")).settings.forEach(function (field) {
+    defaults[field.key] = field.default;
+});
+var upgraded = clone(upgrade);
+upgraded.settings = Object.assign({}, defaults, upgraded.settings);
+var filled = refresh(upgraded);
+assertEqual(filled.storage.date, upgrade.storage.date, "宿主补齐默认设置后保留旧日期");
+assertEqual(filled.storage.steeps, upgrade.storage.steeps, "宿主补齐默认设置后保留历史");
+assertEqual(filled.storage.start, upgrade.storage.start, "宿主补齐默认设置后续接计时");
+upgraded.storage = filled.storage;
+assertEqual(refresh(upgraded).storage.count, 2, "下次刷新保留已冲泡次数");
+upgraded.storage = null;
+assertEqual(refresh(upgraded).storage.date, upgrade.today, "同一份默认设置在新装时使用今天");
 var first = refresh(upgrade);
 console.log("upgrade-cross-day first refresh storage: " + JSON.stringify(first.storage));
 assertEqual(first.storage.date, "2026-12-03", "upgrade keeps legacy date");
@@ -156,7 +171,7 @@ assertEqual(nextDayFresh.storage.date, "2026-12-04", "fresh 1.1.0 storage auto-a
 assertEqual(nextDayFresh.storage.count, 0, "fresh 1.1.0 next day starts a new round");
 assertEqual(nextDayFresh.storage.start, null, "fresh 1.1.0 next day does not carry yesterday timer");
 
-// ---- 显式开关 ----
+// ---- 手动切换日期模式 ----
 var explicitAuto = refresh({
     settings: { drink: "龙井", date: "2026-12-03", use_today: "true" },
     storage: { v: 1, date: "2026-12-03", start: 1796367000, count: 2, steeps: [38, 51] },

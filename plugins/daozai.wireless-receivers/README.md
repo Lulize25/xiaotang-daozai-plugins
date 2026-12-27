@@ -312,8 +312,67 @@
 
 新增共用键盘接收器 `25A7:2420`，合计 199 个 ID。腹灵三模驱动将此 ID 映射到 K220，公开实测显示 Akko 3084B Plus 的 2.4G 接收器也使用此 ID，因此列表采用通用名称。岛仔 #267 中的 FL980 仍需核对具体版本和接收器 ID。 [腹灵三模驱动](https://www.flesports.cn/index.php/home/support/) · [Akko 接收器实测](https://www.abclinuxu.cz/hardware/vstupni-zarizeni/klavesnice/akko-3084b-plus) · [岛仔用户反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-7253890867)
 
+## 1.5.7 收录的前批接收器
+
+新增 19 个 ID，共 218 个。包括 ROG 斯巴达 X、雷蛇 Basilisk V3 X HyperSpeed、飞智黑武士 5 Pro、VGN V98 Pro V3、黑爵 AK820 MAX PLUS、机械师 G7、华为星跃鼠标 GT、小米电竞鼠标 2、雷柏 VT9 Pro Mini、雷柏 V500 Pro，以及 ATK A9 Ultimate 大师版使用的 8K Dongle-L。Xbox 无线适配器仅登记适配器。LAMZU、ATK/VXE 和多家设备使用的 `1EA7:0066` 采用通用名称。
+
+英菲克 IN9 升级版系列原厂驱动 V1.0.2.8 将 `248A:5C2F` 和 `249A:5C2F` 都列为 2.4G 模式，两款接收器均以通用名称显示。[英菲克驱动下载](https://inphic.cn/download)
+
+将有不同型号实测反馈的 `04F3:026F`、`3554:FB3E`、`3837:1014` 和 `3837:1015` 改为通用名称。 [岛仔反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267) · [VXE 接收器记录](https://github.com/OpenMouse-Project/openmouse/discussions/926) · [VGN V98 Pro V3 实测](https://github.com/RIVERCROFT111/wdbattery)
+
+## 1.5.7 本批接收器
+
+识别表共 235 个 ID。新增雷柏 VT3、VT3S Max、VT6 Max、MT760mini，前行者 S9 Pro、VGN 猎鹰 3、达尔优 EM905、HyperX Cloud Flight / Cloud Alpha Wireless、寸渊影弑、漫步者 G5 Max 等接收器。
+
+小米两款舒适版鼠标、ThinkPad 蓝光鼠标、竹林鸟 ZG2 2.0、漫步者 G3M Pro 升级版和共用的 `25A7:FA70` 键盘接收器可先识别。电量取决于设备和电量增强组件，蓝牙仍由 Windows 提供读数。[设备反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267) · [雷柏与 HyperX 的接口记录](https://github.com/Renly1994/xiaotang-daozai/issues/479)
+
+## 1.5.8 新增接收器识别
+
+共 242 个接收器 ID，本次只增加 2.4G 接收器识别，不新增电量或充电协议。
+
+| USB VID:PID | 设备与证据 |
+| --- | --- |
+| `046A:01DB` | CHERRY XTRFY MX 8.3 TKL，[反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-7476879945) |
+| `260D:1092` | 达尔优小方糖 Z82，[反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-7474022427) |
+| `0E8D:0703` | 怒喵 AM Infinity .97，[反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-7475101569) |
+| `373B:1204` | 初代 ATK N9 Ultra，[反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-7475189913) |
+| `373B:1155` | ATK GEM 8K 共用接收器，含烈空 ZERO 报告；不按 ID 强认鼠标型号，[反馈](https://github.com/Renly1994/xiaotang-daozai-plugins/issues/318) |
+| `03F0:05B7` | HyperX Cloud III Wireless 飓风三，[反馈](https://github.com/Renly1994/xiaotang-daozai/issues/518) |
+| `0B05:1B84` | ROG Pelta 破风，[兼容反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267) |
+
+## 1.5.9 新增接收器识别
+
+- `3837:101D`：迈从 2.4G 鼠标接收器，[迈从 V7 Pro 反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-7503088110)。按共用接收器命名，不判定鼠标型号；本次不增加电量或充电支持。
+
+## 1.5.10 新增电量协议支持
+
+- `391D:1A05`：VGN 蜻蜓 3 大师版+ 2.4G 接收器（产品字符串 `Dragonfly 3 Master+`），启用 `compx` 电量协议。实机 HID 描述符暴露 `UsagePage=0xFF02 / Usage=0x0002 / Input=17 / Output=17`，发送 CompX 17 字节只读查询帧 `08 04 ... 49` 返回校验通过的回包 `08 04 00 00 00 02 64 00 10 2c 00 00 00 00 00 00 a7`（电量 100%、未充电、电压 4140 mV）。
+
+## 1.5.11 新增接收器识别
+
+- `36A7:A860`：万灵花兽 G 原配 8K 2.4G 接收器，[公开接收器记录](https://github.com/maoleng/Wireless-Device-Battery-Monitor)。只补识别，不新增电量或充电支持；不包含有线 `36A7:A861`。
+
+## 1.5.22 新增接收器识别
+
+血手幽灵 Bloody R72 Pro Duo 鼠标支持识别 Nano 接收器（USB 1956:3031）和座充接收器（USB 1956:3079）。读取电量需启用电量增强组件 1.19.18 或更高版本。若电量未知，请完全退出 Wireless M-Esport Editor，唤醒鼠标后再试。
+
+## 1.5.23 新增接收器识别
+
+- [赛洛斯 SCYROX V12M Ultra](https://github.com/Renly1994/xiaotang-daozai/issues/537)（USB `395A:000A`）。
+- [雷蛇 Mouse Dock Pro](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-7667320788)（USB `1532:00A4`）。底座可以配对不同鼠标，按底座名称显示。
+
+这两条规则只补充设备识别，电量与充电状态待原机核对。
+
 ## 真机复测与反馈
 
 兼容包上线后，在岛仔中更新并启用，拔插一次接收器，再看「无线设备」页。重点复测狼途 M8 Max 的 `A8A5:2255`，以及 ATK A9 Ultra Max 2.0 所配接收器是否为 `373B:11FE`。
 
 如果仍未识别，欢迎在[岛仔 #267](https://github.com/Renly1994/xiaotang-daozai/issues/267) 留下完整型号、连接方式、岛仔/兼容包版本和接收器的 `VID_xxxx&PID_xxxx`，不需要设备实例路径、序列号或 MAC。若已识别但没电量，请单独注明。
+
+## 1.5.37 补充的接收器
+
+- `35BB:A22D` 漫步者 HECATE G4 Max 底座版 2.4G 耳机接收器，[用户反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-8111341849)，[独立 USB 枚举](https://github.com/fuyue521/Wireless-Device-Battery-Monitor-CN/issues/21)。仅补识别；电量/充电状态待岛仔实机确认，不包含 A22C 或 G5 Max 的其他接收端。
+
+## 1.5.38 新增接收器
+
+- `373B:12DA` ATK 2.4G 磁吸充电鼠标接收器（[A9 大师无线磁吸版用户反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-8114871749)；[共享磁吸充电接收器 ID 目录](https://manuals.plus/devices/usb/373b/device/12da)）。仅新增识别，不限定某一鼠标型号；电量和充电状态需原机验证。
