@@ -376,3 +376,7 @@
 ## 1.5.38 新增接收器
 
 - `373B:12DA` ATK 2.4G 磁吸充电鼠标接收器（[A9 大师无线磁吸版用户反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-8114871749)；[共享磁吸充电接收器 ID 目录](https://manuals.plus/devices/usb/373b/device/12da)）。仅新增识别，不限定某一鼠标型号；电量和充电状态需原机验证。
+
+## 1.5.39 新增接收器
+
+- `373B:11D8` ATK 2.4G 8K 鼠标接收器（[鸭嘴兽 Ultra 用户反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-8135645789)，[共享接收器 ID 目录](https://manuals.plus/devices/usb/373b/device/11d8)）。只补充识别，避免绑定可能共用的鼠标型号；电量和充电状态待原机确认。
