@@ -380,3 +380,13 @@
 ## 1.5.39 新增接收器
 
 - `373B:11D8` ATK 2.4G 8K 鼠标接收器（[鸭嘴兽 Ultra 用户反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-8135645789)，[共享接收器 ID 目录](https://manuals.plus/devices/usb/373b/device/11d8)）。只补充识别，避免绑定可能共用的鼠标型号；电量和充电状态待原机确认。
+
+## 1.5.40 补充的接收器
+
+| USB VID:PID | 接收器与证据 |
+| --- | --- |
+| 373B:10F0 | ATK 2.4G 1K 鼠标接收器，[A9 Pro 反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-8148980599)，[交叉核实](https://github.com/ferloom/Wireless-Device-Battery-Monitor/blob/main/RELEASE_NOTES.md)。按共享接收器名称显示，不限定具体型号。 |
+| 32C2:0066 | OnMicro 2.4G 鼠标接收器，[狼蛛 SC330 反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-8169115434)，[独立枚举记录](https://github.com/ksanjeev284/acer-popgo-companion/blob/main/docs/HARDWARE.md)。按共享接收器名称显示。 |
+| 1532:00C5 | 雷蛇 DeathAdder V3 HyperSpeed 2.4G 接收器，[反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-8173252336)，[无线 ID 交叉核实](https://github.com/openrazer/openrazer/issues/2294)，不包含有线 1532:00C4。 |
+
+仅补充识别，不新增或宣称电量、充电状态读取，原机待复测。
