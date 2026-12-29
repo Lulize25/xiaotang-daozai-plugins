@@ -401,3 +401,11 @@
 | 062A:4101 | MosArt 共用 2.4G 键鼠接收器，[摩天手 X210 反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-8179935265)、[USB ID](https://usb-ids.gowdy.us/read/UD/062a/4101)、[X210 官方页面](https://mofii.com/lang_en/index.php?c=show&id=47)。共用 ID 不绑定单一设备，不能独立区分所连接键盘和鼠标。 |
 
 本次仅新增接收器识别；不添加电量协议、不宣称电量或充电已验证，须原机复测。
+
+## 1.5.42 新增的接收器
+
+| USB VID:PID | 范围与证据 |
+| --- | --- |
+| 36A7:A878 | 万灵竞技 WLMOUSE SWORD X 8K 2.4G 接收器，[岛仔反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-8187240507)与[独立无线/有线枚举实测](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor/issues/75)一致；不收录有线 36A7:A879。 |
+
+本次仅补充识别，不增加电量协议，不宣称电量或充电状态已实测。
