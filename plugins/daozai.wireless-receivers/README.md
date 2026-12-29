@@ -409,3 +409,5 @@
 | 36A7:A878 | 万灵竞技 WLMOUSE SWORD X 8K 2.4G 接收器，[岛仔反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-8187240507)与[独立无线/有线枚举实测](https://github.com/krisgfx9/Wireless-Device-Battery-Monitor/issues/75)一致；不收录有线 36A7:A879。 |
 
 本次仅补充识别，不增加电量协议，不宣称电量或充电状态已实测。
+
+- 1.5.43：新增 VAXEE 2.4G 鼠标接收器 `3057:0005`（[用户反馈](https://github.com/Renly1994/xiaotang-daozai/issues/267#issuecomment-8194583281)、[独立无线/有线 ID 清单](https://github.com/stuffz/mouse-battery-monitor/blob/main/docs/VAXEE.md#supported-devices)）。排除有线 `3057:1005`，仅新增识别，不新增电量读取协议。
