@@ -201,7 +201,13 @@ function mapError(value) {
     var msg = oneLine(value, 300);
     if (/本机动作/.test(msg)) return "本机中转无响应：请确认本机中转服务正在运行";
     if (/无法连接上游/.test(msg)) return "无法连接上游服务，请检查中转配置的上游地址与网络";
-    if (/Invalid token|\b401\b/i.test(msg)) return "配对凭据无效（401）：请检查授权数据源里的配对 token 与本机中转配置";
+    if (/Invalid token|\b401\b/i.test(msg)) {
+        // 本机配对 401 与上游 API Key 401 分开提示，避免用户改错凭据。
+        if (/配对|pairing|本机中转/i.test(msg)) {
+            return "配对凭据无效（401）：请检查授权数据源里的配对 token 与本机中转配置";
+        }
+        return "上游 API Key 无效或已过期（401）：请检查本机中转配置里的上游 API Key";
+    }
     if (/\b403\b/.test(msg)) return "没有权限或接口被拒绝（403）：" + msg;
     if (/\b404\b/.test(msg)) return "接口或模型不存在（404），请检查设置里的模型名称";
     if (/\b429\b/.test(msg)) return "请求过于频繁或额度不足（429），请稍后重试";
@@ -326,7 +332,8 @@ function render(input, storage, allowPoll) {
     var matches = !!res && res.src === storage.src && res.dst === storage.dst && res.model === config.model;
 
     var resultLabel = "译文";
-    if (res && !matches) resultLabel = "译文（旧结果：" + oneLine(resultMeta(res), 26) + "）";
+    // 字段标签上限 28 字：旧结果用短标签，语言/模型/截断信息放到摘要里。
+    if (res && !matches) resultLabel = "译文（旧结果）";
     else if (res && res.truncated) resultLabel = "译文（已截断）";
 
     var resultText = "";
@@ -341,7 +348,7 @@ function render(input, storage, allowPoll) {
     if (storage.pending) summary = "正在翻译…";
     else if (storage.lastError) summary = oneLine(storage.lastError, 80);
     else if (res && matches) summary = oneLine((res.truncated ? "译文已截断：" : "") + res.text, 80);
-    else if (res) summary = "语言或模型已更改，请重新翻译（当前显示旧结果）";
+    else if (res) summary = oneLine("旧结果：" + resultMeta(res) + (res.truncated ? "（已截断）" : "") + "，请重新翻译", 80);
 
     var actions = [
         { id: "translate", label: "翻译" },
