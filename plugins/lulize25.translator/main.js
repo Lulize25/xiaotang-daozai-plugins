@@ -1,7 +1,8 @@
 // 岛仔插件：AI翻译（本机回环版）
-// 插件不直接联网：点击「翻译」后向本机中转服务（127.0.0.1:18990）提交文本，
-// 中转服务用请求里的 Bearer 凭据（即 API Key）转发到 OpenAI 兼容接口。
-// 状态页画布提供「译自 → 译为」语言选择（可点按），文本与选择保存在 storage。
+// 插件不直接联网：点击「翻译」后向本机中转服务（127.0.0.1:18990）提交文本。
+// 请求里的 Bearer 是本机中转的配对凭据；上游 API Key 由用户配置在中转端，
+// 不会下发到插件。状态页画布提供「译自 → 译为」语言选择（可点按），
+// 文本、语言选择和上一次译文保存在 storage。
 var MAX_CHARS = 1000;
 var MAX_TEXT_BYTES = 4000;
 var MAX_RESULT = 1000;
@@ -26,12 +27,43 @@ var SRC_LANGS = [
     { code: "de", chip: "德", name: "德文" }
 ];
 var DST_LANGS = SRC_LANGS.slice(1);
-var RELAY_HINT = "请先授权本机中转：设置→插件→已安装→AI翻译→授权数据源，读地址填 http://127.0.0.1:18990/poll，配对凭据填 API Key";
+var RELAY_HINT = "请先授权本机中转：设置→插件→已安装→AI翻译→授权数据源，读地址填 http://127.0.0.1:18990/poll，配对凭据填本机中转的配对 token";
 var RELAY_OFF_HINT = "本机中转服务未运行：请先启动本机中转（127.0.0.1:18990）";
 
+// 按 Unicode 字符（码点）截断：不拆开代理对，也不会留下孤立的代理码元。
 function clip(value, limit) {
     var s = value === null || value === undefined ? "" : String(value);
-    return s.length > limit ? s.slice(0, limit) : s;
+    var out = "", count = 0;
+    for (var i = 0; i < s.length && count < limit; i++) {
+        var code = s.charCodeAt(i);
+        if (code >= 0xd800 && code <= 0xdbff) {
+            var next = i + 1 < s.length ? s.charCodeAt(i + 1) : 0;
+            if (next >= 0xdc00 && next <= 0xdfff) {
+                out += s.slice(i, i + 2);
+                i++;
+                count++;
+                continue;
+            }
+            continue;
+        }
+        if (code >= 0xdc00 && code <= 0xdfff) continue;
+        out += s.charAt(i);
+        count++;
+    }
+    return out;
+}
+
+function charLen(s) {
+    var n = 0;
+    for (var i = 0; i < s.length; i++) {
+        var c = s.charCodeAt(i);
+        if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
+            var d = s.charCodeAt(i + 1);
+            if (d >= 0xdc00 && d <= 0xdfff) i++;
+        }
+        n++;
+    }
+    return n;
 }
 
 function oneLine(value, limit) {
@@ -56,7 +88,6 @@ function cleanText(value, limit) {
     return clip(s, limit);
 }
 
-
 function stripMarkdown(text) {
     var s = String(text === null || text === undefined ? "" : text);
     s = s.replace(/```[a-zA-Z0-9_-]*\s*\n?/g, "").replace(/```/g, "");
@@ -73,9 +104,12 @@ function truncateUtf8(s, maxBytes) {
         var c = s.charCodeAt(i), w = 3;
         if (c <= 0x7f) w = 1;
         else if (c <= 0x7ff) w = 2;
-        else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length) {
-            var n = s.charCodeAt(i + 1);
-            if (n >= 0xdc00 && n <= 0xdfff) { w = 4; }
+        else if (c >= 0xd800 && c <= 0xdbff) {
+            var n = i + 1 < s.length ? s.charCodeAt(i + 1) : 0;
+            if (n >= 0xdc00 && n <= 0xdfff) w = 4;
+            else continue;
+        } else if (c >= 0xdc00 && c <= 0xdfff) {
+            continue;
         }
         if (bytes + w > maxBytes) break;
         if (w === 4) { out += s.slice(i, i + 2); bytes += 4; i++; }
@@ -95,7 +129,7 @@ function validDst(code) {
 }
 
 function langName(code) {
-    return LANG_NAMES[code] || code;
+    return LANG_NAMES[code] || "未知语言";
 }
 
 function activeConfig(settings) {
@@ -115,6 +149,7 @@ function loadStorage(raw) {
         dst: validDst(typeof s.dst === "string" ? s.dst : "zh"),
         lastResult: null,
         lastError: oneLine(s.lastError, 240),
+        lastNote: oneLine(s.lastNote, 120),
         pending: null
     };
     if (s.lastResult && typeof s.lastResult === "object") {
@@ -123,6 +158,11 @@ function loadStorage(raw) {
             out.lastResult = {
                 text: resultText,
                 model: oneLine(s.lastResult.model, 80),
+                src: typeof s.lastResult.src === "string" && s.lastResult.src
+                    ? validSrc(s.lastResult.src) : "",
+                dst: typeof s.lastResult.dst === "string" && s.lastResult.dst
+                    ? validDst(s.lastResult.dst) : "",
+                truncated: s.lastResult.truncated === true,
                 at: Number.isFinite(Number(s.lastResult.at)) ? Number(s.lastResult.at) : 0
             };
         }
@@ -160,8 +200,8 @@ function readSource(input) {
 function mapError(value) {
     var msg = oneLine(value, 300);
     if (/本机动作/.test(msg)) return "本机中转无响应：请确认本机中转服务正在运行";
-    if (/无法连接上游/.test(msg)) return "无法连接上游服务，请检查网络或确认接口地址可用";
-    if (/Invalid token|\b401\b/i.test(msg)) return "API Key 无效或已过期（401），请检查授权数据源里的 API Key";
+    if (/无法连接上游/.test(msg)) return "无法连接上游服务，请检查中转配置的上游地址与网络";
+    if (/Invalid token|\b401\b/i.test(msg)) return "配对凭据无效（401）：请检查授权数据源里的配对 token 与本机中转配置";
     if (/\b403\b/.test(msg)) return "没有权限或接口被拒绝（403）：" + msg;
     if (/\b404\b/.test(msg)) return "接口或模型不存在（404），请检查设置里的模型名称";
     if (/\b429\b/.test(msg)) return "请求过于频繁或额度不足（429），请稍后重试";
@@ -171,23 +211,31 @@ function mapError(value) {
 }
 
 function finishResult(storage, obj, pending, now) {
-    var content = stripMarkdown(cleanText(obj.text, MAX_RESULT + 1)).trim();
+    var content = stripMarkdown(cleanText(obj.text, MAX_RESULT + 2)).trim();
     storage.pending = null;
     if (!content) {
         storage.lastError = "接口返回内容为空";
         return;
     }
-    var cut = content.length > MAX_RESULT || (obj.truncated === true && content.length >= MAX_RESULT);
-    if (content.length > MAX_RESULT) content = clip(content, MAX_RESULT - 1) + "…";
+    var tooLong = charLen(content) > MAX_RESULT;
+    if (tooLong) content = clip(content, MAX_RESULT - 1) + "…";
+    var truncated = obj.truncated === true || tooLong;
     storage.lastResult = {
         text: content,
         model: pending.model,
+        src: pending.src,
+        dst: pending.dst,
+        truncated: truncated,
         at: now
     };
-    storage.lastError = cut ? "译文过长已截断，可分段翻译" : "";
+    storage.lastError = "";
+    storage.lastNote = truncated
+        ? (tooLong ? "译文过长已截断，可分段翻译" : "上游标记译文被截断，可分段翻译")
+        : "";
 }
 
-// 用 GET /poll 的回执更新进行中的任务（定时刷新、按钮点击、回执调用都会走这里）。
+// 只有真正读到新的 GET /poll 回执时才调用（refresh 路径）。
+// action 的写回执走 finishTranslation，不能拿 POST 之前的旧 source 来判任务丢失。
 function applyPoll(input, storage, now) {
     var info = readSource(input);
     if (!storage.pending) return info;
@@ -248,10 +296,15 @@ function langRow(nodes, label, y, items, activeCode, prefix) {
     }
 }
 
-function render(input, storage) {
+function resultMeta(res) {
+    return langName(res.src || "") + "→" + langName(res.dst || "") + (res.model ? " · " + res.model : "");
+}
+
+function render(input, storage, allowPoll) {
     var config = activeConfig(input.settings);
     var now = nowOf(input);
-    var srcInfo = applyPoll(input, storage, now);
+    // 只有实际的刷新轮询才用 source 对照 pending；action 路径不拿旧 source 判任务状态。
+    var srcInfo = allowPoll ? applyPoll(input, storage, now) : readSource(input);
 
     // 页面标题由宿主绘制（AI翻译）；画布只保留模型/语言信息与「译自 / 译为」芯片。
     var nodes = [
@@ -268,25 +321,34 @@ function render(input, storage) {
     if (srcInfo.status === "unconfigured") hintText = RELAY_HINT;
     else if (srcInfo.status === "offline") hintText = RELAY_OFF_HINT;
 
-    var isNote = storage.lastError.indexOf("译文过长") === 0;
+    var res = storage.lastResult;
+    // 译文带着生成时的语言/模型元数据；切换语言或模型后不把它当作当前选择的结果。
+    var matches = !!res && res.src === storage.src && res.dst === storage.dst && res.model === config.model;
+
+    var resultLabel = "译文";
+    if (res && !matches) resultLabel = "译文（旧结果：" + oneLine(resultMeta(res), 26) + "）";
+    else if (res && res.truncated) resultLabel = "译文（已截断）";
+
     var resultText = "";
     if (storage.pending) resultText = "正在翻译，请稍候…";
-    else if (storage.lastError && !isNote) resultText = storage.lastError;
-    else if (storage.lastResult) resultText = storage.lastResult.text;
+    else if (storage.lastError) resultText = storage.lastError;
+    else if (res) resultText = res.text;
     else if (hintText) resultText = hintText;
 
-    var state = storage.pending ? "running" : (storage.lastError ? "error" : (storage.lastResult ? "succeeded" : "idle"));
+    var state = storage.pending ? "running"
+        : (storage.lastError ? "error" : ((res && matches) ? "succeeded" : "idle"));
     var summary = "就绪";
     if (storage.pending) summary = "正在翻译…";
     else if (storage.lastError) summary = oneLine(storage.lastError, 80);
-    else if (storage.lastResult) summary = oneLine(storage.lastResult.text, 80);
+    else if (res && matches) summary = oneLine((res.truncated ? "译文已截断：" : "") + res.text, 80);
+    else if (res) summary = "语言或模型已更改，请重新翻译（当前显示旧结果）";
 
     var actions = [
         { id: "translate", label: "翻译" },
         { id: "clear", label: "清空" }
     ];
-    if (storage.lastResult && !storage.pending && !(storage.lastError && !isNote)) {
-        actions.push({ id: "copy", label: "复制译文", copy: clip(storage.lastResult.text, 2000) });
+    if (res && matches && !storage.pending && !storage.lastError) {
+        actions.push({ id: "copy", label: "复制译文", copy: clip(res.text, 2000) });
     }
 
     var status = {
@@ -303,7 +365,7 @@ function render(input, storage) {
             },
             {
                 key: "result",
-                label: "译文",
+                label: resultLabel,
                 value: clip(resultText, MAX_RESULT),
                 max: MAX_RESULT,
                 multiline: true
@@ -323,22 +385,21 @@ function startTranslation(input, storage) {
     var info = readSource(input);
     if (info.status === "unconfigured") {
         storage.lastError = RELAY_HINT;
-        return render(input, storage);
+        return render(input, storage, false);
     }
     if (info.status === "offline") {
         storage.lastError = RELAY_OFF_HINT;
-        return render(input, storage);
+        return render(input, storage, false);
     }
     if (storage.pending) {
-        storage.lastError = "正在翻译，请稍候…";
-        return render(input, storage);
+        return render(input, storage, false);
     }
     var raw = input.action && input.action.form && typeof input.action.form.text === "string"
         ? input.action.form.text : storage.text;
     var text = truncateUtf8(cleanText(raw, MAX_CHARS), MAX_TEXT_BYTES);
     if (!text) {
         storage.lastError = "请先粘贴要翻译的文本";
-        return render(input, storage);
+        return render(input, storage, false);
     }
     storage.text = clip(text, MAX_CHARS);
     storage.lastError = "";
@@ -350,7 +411,7 @@ function startTranslation(input, storage) {
         src: storage.src,
         dst: storage.dst
     };
-    var output = render(input, storage);
+    var output = render(input, storage, false);
     output.request = {
         key: "translate",
         method: "POST",
@@ -367,16 +428,16 @@ function startTranslation(input, storage) {
 function finishTranslation(input, storage) {
     var write = input.action && input.action.lastWrite ? input.action.lastWrite : null;
     var pending = storage.pending;
-    if (!pending) return render(input, storage);
+    if (!pending) return render(input, storage, false);
     if (!write) {
         storage.pending = null;
         storage.lastError = "未收到本机中转回执，请稍后重试";
-        return render(input, storage);
+        return render(input, storage, false);
     }
     if (write.error) {
         storage.pending = null;
         storage.lastError = mapError(write.error);
-        return render(input, storage);
+        return render(input, storage, false);
     }
     var status = Number(write.status);
     var body = write.body;
@@ -384,31 +445,31 @@ function finishTranslation(input, storage) {
         try { body = JSON.parse(body); } catch (e) { body = null; }
     }
     if (!Number.isFinite(status) || status < 200 || status >= 300) {
-        var detail = body && typeof body === "object" && body.error ? body.error : ("HTTP " + status);
+        var detail = "HTTP " + status + (body && typeof body === "object" && body.error ? ": " + body.error : "");
         storage.pending = null;
         storage.lastError = mapError(detail);
-        return render(input, storage);
+        return render(input, storage, false);
     }
     if (!body || typeof body !== "object") {
         storage.pending = null;
         storage.lastError = "本机中转返回格式异常，请查看 relay.log";
-        return render(input, storage);
+        return render(input, storage, false);
     }
     if (body.state === "done") {
         finishResult(storage, body, pending, nowOf(input));
-        return render(input, storage);
+        return render(input, storage, false);
     }
     if (body.state === "error") {
         storage.pending = null;
         storage.lastError = mapError(body.error || "本机中转返回错误");
-        return render(input, storage);
+        return render(input, storage, false);
     }
     if (body.state === "pending") {
         var id = oneLine(body.id, 40);
         if (!id) {
             storage.pending = null;
             storage.lastError = "本机中转未返回任务编号，请重试";
-            return render(input, storage);
+            return render(input, storage, false);
         }
         storage.pending = {
             id: id,
@@ -418,11 +479,12 @@ function finishTranslation(input, storage) {
             dst: pending.dst
         };
         storage.lastError = "";
-        return render(input, storage);
+        // 写入回执只记录任务 id；等下一次 refresh 真正轮询 /poll 时再对照 id。
+        return render(input, storage, false);
     }
     storage.pending = null;
     storage.lastError = mapError(body.error || "本机中转返回未知状态");
-    return render(input, storage);
+    return render(input, storage, false);
 }
 
 function pickLanguage(input, storage, id) {
@@ -439,7 +501,7 @@ function pickLanguage(input, storage, id) {
 
 function refresh(input) {
     var data = input || {};
-    return render(data, loadStorage(data.storage));
+    return render(data, loadStorage(data.storage), true);
 }
 
 function action(input) {
@@ -455,10 +517,11 @@ function action(input) {
             storage.text = "";
             storage.lastResult = null;
             storage.lastError = "";
+            storage.lastNote = "";
         }
-        return render(data, storage);
+        return render(data, storage, false);
     }
     if (id === "translate") return startTranslation(data, storage);
-    if (pickLanguage(data, storage, id)) return render(data, storage);
-    return render(data, storage);
+    if (pickLanguage(data, storage, id)) return render(data, storage, false);
+    return render(data, storage, false);
 }
