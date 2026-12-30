@@ -3,14 +3,33 @@
 //   汉字 = [\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]
 //   英文单词 = [a-zA-Z0-9]+(?:[-'][a-zA-Z0-9]+)*
 //   总字数 = 汉字数 + 英文单词数
-// 每次入口从头计算，不保存任何私有数据。
+// 检测结果与文本保存在插件 storage 里，重开状态页或展开顶部胶囊后仍可恢复；
+// 点「清空」会一并删除。
 var HANZI_RE = /[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]/g;
 var WORD_RE = /[a-zA-Z0-9]+(?:[-'][a-zA-Z0-9]+)*/g;
 var MAX_CHARS = 1000;
 
+// 按 Unicode 字符（码点）截断：不拆开代理对，也不会留下孤立的代理码元。
 function clip(text, limit) {
     var s = text === null || text === undefined ? "" : String(text);
-    return s.length > limit ? s.slice(0, limit) : s;
+    var out = "", count = 0;
+    for (var i = 0; i < s.length && count < limit; i++) {
+        var code = s.charCodeAt(i);
+        if (code >= 0xd800 && code <= 0xdbff) {
+            var next = i + 1 < s.length ? s.charCodeAt(i + 1) : 0;
+            if (next >= 0xdc00 && next <= 0xdfff) {
+                out += s.slice(i, i + 2);
+                i++;
+                count++;
+                continue;
+            }
+            continue;
+        }
+        if (code >= 0xdc00 && code <= 0xdfff) continue;
+        out += s.charAt(i);
+        count++;
+    }
+    return out;
 }
 
 function countText(text) {
@@ -21,7 +40,8 @@ function countText(text) {
 
 function buildOutput(input, text, checked) {
     var title = "文本字数统计";
-    var counts = checked ? countText(text) : { hanzi: 0, words: 0, total: 0 };
+    var storedText = clip(text, MAX_CHARS);
+    var counts = checked ? countText(storedText) : { hanzi: 0, words: 0, total: 0 };
 
     var nodes = [
         { text: title, at: [16, 24], size: 14, weight: 700, fill: "$text", max_width: 355 }
@@ -48,7 +68,7 @@ function buildOutput(input, text, checked) {
             {
                 key: "text",
                 label: "粘贴文本",
-                value: clip(text, MAX_CHARS),
+                value: storedText,
                 max: MAX_CHARS,
                 multiline: true
             }
@@ -70,26 +90,42 @@ function buildOutput(input, text, checked) {
         pinned.primary = { view: "counter" };
     }
 
+    var storage = checked
+        ? { text: storedText, checked: true, counts: counts }
+        : { text: "", checked: false, counts: null };
+
     return {
         status: status,
         canvas: { height: 92, nodes: nodes },
-        pinned: pinned
+        pinned: pinned,
+        storage: storage
     };
 }
 
+function readStored(input) {
+    var st = input && input.storage && typeof input.storage === "object" ? input.storage : {};
+    var text = clip(typeof st.text === "string" ? st.text : "", MAX_CHARS);
+    var checked = st.checked === true && typeof st.text === "string";
+    return { text: text, checked: checked };
+}
+
 function refresh(input) {
-    return buildOutput(input || {}, "", false);
+    var data = input || {};
+    var st = readStored(data);
+    return buildOutput(data, st.text, st.checked);
 }
 
 function action(input) {
-    var act = input && input.action ? input.action : {};
+    var data = input || {};
+    var act = data.action ? data.action : {};
     var form = act.form ? act.form : {};
     if (act.id === "clear") {
-        return buildOutput(input || {}, "", false);
+        return buildOutput(data, "", false);
     }
     if (act.id === "analyze") {
         var raw = typeof form.text === "string" ? form.text : "";
-        return buildOutput(input || {}, clip(raw, MAX_CHARS), true);
+        return buildOutput(data, raw, true);
     }
-    return buildOutput(input || {}, "", false);
+    var st = readStored(data);
+    return buildOutput(data, st.text, st.checked);
 }
